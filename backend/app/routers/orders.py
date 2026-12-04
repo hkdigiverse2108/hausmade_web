@@ -2430,7 +2430,7 @@ async def generate_delhivery_shipping_label(awb: str):
                     <div><b>Ship To:</b></div>
                     <div class="consignee-name">{customer_name}</div>
                     <div>{address}</div>
-                    <div>{city}_{state} (Gujarat)</div>
+                    <div>{city} ({state})</div>
                     <div><strong>PIN:{pincode}</strong></div>
                 </div>
                 <div class="col ship-right">
