@@ -3,7 +3,8 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, HTTPException, status
 from app.schemas.models import UserRegister, UserLogin, SendOtpRequest, VerifyOtpRequest, SocialLoginRequest
 from app.database.connection import users_collection, otps_collection
-from app.security.auth import hash_password, verify_password, create_jwt_token
+from app.security.auth import hash_password, verify_password, create_jwt_token, verify_auth0_token
+from app.config.settings import AUTH0_CLIENT_ID
 from app.security.email_sender import send_otp_email
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
@@ -182,23 +183,43 @@ async def verify_otp(request: VerifyOtpRequest):
 
 @router.post("/social-login")
 async def social_login(request: SocialLoginRequest):
-    """Unified social login: finds existing user by email or creates one.
-    This ensures that email+password accounts and Google accounts merge into one."""
-    email = request.email.strip().lower()
-    name = request.name or f"Member {email.split('@')[0]}"
+    """Unified social login: verifies the Auth0 ID token before finding or creating a user.
+    Email and identity claims are taken strictly from the verified token payload."""
+    payload = verify_auth0_token(request.id_token, audience=AUTH0_CLIENT_ID or None)
+
+    email = (payload.get("email") or "").strip().lower()
+    email_verified = payload.get("email_verified")
+    sub = payload.get("sub")
+
+    if not email:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Email claim missing from verified token"
+        )
+
+    if email_verified is not True:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Email is not verified by the identity provider"
+        )
+
+    name = (payload.get("name") or "").strip() or f"Member {email.split('@')[0]}"
     provider = request.provider
 
-    # Atomically find-or-create user by email using upsert
-    # $setOnInsert only applies when creating a new doc (not when updating existing)
+    update_fields = {
+        "social_provider": provider,
+        "updated_at": datetime.utcnow()
+    }
+    if sub:
+        update_fields["auth0_sub"] = sub
+
+    # Atomically find-or-create user by verified email using upsert
     await users_collection.update_one(
         {"email": email},
         {
-            "$set": {
-                "social_provider": provider,
-                "updated_at": datetime.utcnow()
-            },
+            "$set": update_fields,
             "$setOnInsert": {
-                "name": "",
+                "name": name if payload.get("name") else "",
                 "email": email,
                 "password": "",
                 "created_at": datetime.utcnow()

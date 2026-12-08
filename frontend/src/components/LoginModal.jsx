@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { X, Mail, Lock, User, Sparkles, ArrowRight, ShieldCheck, Check, Phone, Eye, EyeOff, Loader2, Key } from 'lucide-react';
 import { useAuth0 } from '@auth0/auth0-react';
-import { registerUser, loginUser, sendOtp, verifyOtp, socialLogin } from '../utils/api';
+import { registerUser, loginUser, sendOtp, verifyOtp } from '../utils/api';
 
 // A styled 6-digit OTP input using separate boxes
 function OtpBoxes({ value, onChange }) {
@@ -107,27 +107,8 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess, showNotifi
   const handleGoogleLogin = async () => {
     const auth0Domain = import.meta.env.VITE_AUTH0_DOMAIN || '';
     if (auth0Domain.includes('dev-your-domain') || !auth0Domain) {
-      // Dev mode: simulate Google login via social-login endpoint
-      // Use the email already typed in the form, or prompt for one
-      const googleEmail = email.trim() || window.prompt('Enter your Google email for mock login:');
-      if (!googleEmail) return;
-
-      try {
-        const data = await socialLogin(googleEmail, `Google User`, 'google');
-        localStorage.setItem('hausmade_token', data.token);
-        localStorage.setItem('hausmade_user', JSON.stringify(data.user));
-
-        if (showNotification) {
-          showNotification('Google Login Successful', 'success');
-        }
-        if (onLoginSuccess) {
-          onLoginSuccess(data.user);
-        }
-        onClose();
-      } catch (err) {
-        if (showNotification) {
-          showNotification(err.message || 'Google login failed', 'error');
-        }
+      if (showNotification) {
+        showNotification('Google login requires Auth0 configuration.', 'error');
       }
     } else {
       // Production: trigger actual Auth0 popup login

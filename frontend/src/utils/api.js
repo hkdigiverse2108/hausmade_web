@@ -91,13 +91,13 @@ export async function verifyOtp(arg1, arg2) {
   return response.json();
 }
 
-export async function socialLogin(email, name, provider = 'google') {
+export async function socialLogin(idToken, provider = 'google') {
   const response = await fetch(`${API_URL}/api/auth/social-login`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ email, name, provider }),
+    body: JSON.stringify({ id_token: idToken, provider }),
   });
 
   if (!response.ok) {

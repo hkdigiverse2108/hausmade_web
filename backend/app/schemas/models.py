@@ -437,8 +437,7 @@ class ReviewUpdateModel(BaseModel):
     comment: str
 
 class SocialLoginRequest(BaseModel):
-    email: EmailStr
-    name: Optional[str] = None
+    id_token: str
     provider: str = "google"
 
 class SubscriptionCreate(BaseModel):

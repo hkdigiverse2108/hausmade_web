@@ -11,6 +11,7 @@ JWT_SECRET = os.getenv("JWT_SECRET", "super_secret_hausmade_key_12345")
 ALGORITHM = "HS256"
 AUTH0_DOMAIN = os.getenv("AUTH0_DOMAIN", "dev-your-domain.auth0.com")
 AUTH0_AUDIENCE = os.getenv("AUTH0_AUDIENCE", "")
+AUTH0_CLIENT_ID = os.getenv("AUTH0_CLIENT_ID") or os.getenv("VITE_AUTH0_CLIENT_ID", "")
 
 CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME")
 CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY")

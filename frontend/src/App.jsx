@@ -415,14 +415,11 @@ export default function App() {
       const syncAuth0User = async () => {
         try {
           const claims = await getIdTokenClaims();
-          if (claims) {
-            setAuth0Token(claims.__raw);
-          }
-          // Call social-login endpoint to merge account by email
-          const userEmail = auth0User.email;
-          const userName = auth0User.name || auth0User.nickname;
-          if (userEmail) {
-            const data = await socialLogin(userEmail, userName, 'google');
+          const idToken = claims?.__raw;
+          if (idToken) {
+            setAuth0Token(idToken);
+            // Call social-login endpoint with verified Auth0 ID token to merge/create account
+            const data = await socialLogin(idToken, 'google');
             // Store the unified JWT (not the Auth0 token)
             localStorage.setItem('hausmade_token', data.token);
             localStorage.setItem('hausmade_user', JSON.stringify(data.user));

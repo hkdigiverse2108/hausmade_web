@@ -19,12 +19,12 @@ async def get_current_user_email(authorization: Optional[str] = Header(None)) ->
             payload = verify_auth0_token(token)
             
             email = payload.get("email")
+            email_verified = payload.get("email_verified")
             sub = payload.get("sub")
-            name = ""
             
             if sub:
                 existing_user = None
-                if email:
+                if email and email_verified is True:
                     existing_user = await users_collection.find_one({"email": email.lower()})
                 
                 if existing_user:
