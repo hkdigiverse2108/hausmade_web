@@ -28,6 +28,10 @@ export default defineConfig({
         '**/reviews.json'
       ]
     }
+  },
+  preview: {
+    strictPort: true,
+    allowedHosts: true
   }
 })
 
