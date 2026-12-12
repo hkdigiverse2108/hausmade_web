@@ -1021,9 +1021,16 @@ export default function ProfileModal({
                                 <span>Cancel Order</span>
                               </button>
                             )}
-                            <span className="text-sm font-bold text-[#3A2E26]">
-                              {formatCurrency(order.grandTotal)}
-                            </span>
+                            <div className="text-right">
+                              <span className="text-sm font-bold text-[#3A2E26]">
+                                {formatCurrency(order.grandTotal)}
+                              </span>
+                              {Number(order.onlineDiscountAmount || 0) > 0 && (
+                                <p className="text-[9px] font-bold text-[#7A8B6F]">
+                                  5% Online Discount: -{formatCurrency(Number(order.onlineDiscountAmount))}
+                                </p>
+                              )}
+                            </div>
                           </div>
                         </div>
 

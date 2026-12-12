@@ -76,6 +76,9 @@ class OrderCreate(BaseModel):
     cartItems: List[CartItem]
     subtotal: float
     discountAmount: float
+    couponDiscountAmount: Optional[float] = 0.0
+    onlineDiscountAmount: Optional[float] = 0.0
+    couponCode: Optional[str] = None
     shippingFee: float
     grandTotal: float
     paymentMethod: str

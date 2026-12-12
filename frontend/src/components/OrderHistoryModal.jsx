@@ -181,9 +181,16 @@ export default function OrderHistoryModal({ isOpen, onClose, token, onWriteRevie
                         <span>Cancel Order</span>
                       </button>
                     )}
-                    <span className="text-lg font-bold text-[#3A2E26]">
-                      ₹{order.grandTotal.toFixed(2)}
-                    </span>
+                    <div className="text-right">
+                      <span className="text-lg font-bold text-[#3A2E26]">
+                        ₹{order.grandTotal.toFixed(2)}
+                      </span>
+                      {Number(order.onlineDiscountAmount || 0) > 0 && (
+                        <p className="text-[10px] font-bold text-[#7A8B6F]">
+                          5% Online Discount: -₹{Number(order.onlineDiscountAmount).toFixed(2)}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
 

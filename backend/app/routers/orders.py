@@ -58,11 +58,35 @@ async def place_order(order_data: OrderCreate, current_user_email: Optional[str]
             }
             await users_collection.insert_one(user_doc)
 
+    pm = str(order_data.paymentMethod or "cod").strip().lower()
+    is_cod_payment = pm in ["cod", "offline", "cash on delivery", "cash", "cash_on_delivery"]
+    is_online_payment = not is_cod_payment
+
+    subtotal_val = round(float(order_data.subtotal or 0.0), 2)
+    shipping_val = round(float(order_data.shippingFee or 0.0), 2)
+
+    if order_data.couponDiscountAmount is not None and order_data.couponDiscountAmount > 0:
+        coupon_discount = round(min(subtotal_val, float(order_data.couponDiscountAmount)), 2)
+    elif order_data.couponCode and float(order_data.onlineDiscountAmount or 0.0) == 0.0:
+        coupon_discount = round(min(subtotal_val, max(0.0, float(order_data.discountAmount or 0.0))), 2)
+    else:
+        coupon_discount = 0.0
+
+    after_coupon = max(0.0, round(subtotal_val - coupon_discount, 2))
+    online_discount = round(after_coupon * 0.05, 2) if is_online_payment else 0.0
+    total_discount = round(coupon_discount + online_discount, 2)
+    computed_grand_total = max(0.0, round(subtotal_val - total_discount + shipping_val, 2))
+
     order_dict = order_data.dict()
+    order_dict["subtotal"] = subtotal_val
+    order_dict["couponDiscountAmount"] = coupon_discount
+    order_dict["onlineDiscountAmount"] = online_discount
+    order_dict["discountAmount"] = total_discount
+    order_dict["shippingFee"] = shipping_val
+    order_dict["grandTotal"] = computed_grand_total
     order_dict["created_at"] = datetime.utcnow()
     order_dict["user_email"] = email_to_use
-    pm = str(order_data.paymentMethod or "cod").lower()
-    if pm in ["cod", "offline", "cash on delivery", "cash"]:
+    if is_cod_payment:
         order_dict["status"] = "confirmed"
         order_dict["payment_status"] = "COD"
     else:
@@ -424,9 +448,12 @@ async def create_cashfree_session(order_payload: dict):
     elif len(customer_phone) < 10:
         customer_phone = customer_phone.zfill(10)
         
+    db_order_cf = await orders_collection.find_one({"orderId": order_id})
+    cf_order_amount = float(db_order_cf.get("grandTotal", 0)) if db_order_cf else float(order_payload.get("grandTotal", 0))
+
     cf_payload = {
         "order_id": order_id,
-        "order_amount": float(order_payload.get("grandTotal", 0)),
+        "order_amount": round(cf_order_amount, 2),
         "order_currency": "INR",
         "customer_details": {
             "customer_id": f"cust_{int(datetime.utcnow().timestamp())}",
@@ -578,7 +605,9 @@ async def create_razorpay_session(order_payload: dict):
         "Content-Type": "application/json"
     }
     
-    amount_in_paise = int(float(order_payload.get("grandTotal", 0)) * 100)
+    db_order_rzp = await orders_collection.find_one({"orderId": order_id})
+    rzp_order_amount = float(db_order_rzp.get("grandTotal", 0)) if db_order_rzp else float(order_payload.get("grandTotal", 0))
+    amount_in_paise = int(round(rzp_order_amount * 100))
     
     rzp_payload = {
         "amount": amount_in_paise,
@@ -2234,6 +2263,21 @@ async def generate_delhivery_shipping_label(awb: str):
         grand_total = float(order.get("grandTotal", 0.0) or 0.0) if order else 0.0
     except (ValueError, TypeError):
         grand_total = 0.0
+    try:
+        online_discount = float(order.get("onlineDiscountAmount", 0.0) or 0.0) if order else 0.0
+    except (ValueError, TypeError):
+        online_discount = 0.0
+    try:
+        discount_total = float(order.get("discountAmount", 0.0) or 0.0) if order else 0.0
+    except (ValueError, TypeError):
+        discount_total = 0.0
+    discount_label_html = ""
+    if online_discount > 0 and discount_total > online_discount:
+        discount_label_html = f'<div class="row table-row" style="font-size:10px;"><div class="col border-right col-prod">Discount (incl. 5% Online Pay)</div><div class="col border-right col-price">-INR {discount_total:.2f}</div><div class="col col-total">-INR {discount_total:.2f}</div></div>'
+    elif online_discount > 0:
+        discount_label_html = f'<div class="row table-row" style="font-size:10px;"><div class="col border-right col-prod">Online Payment Discount (5%)</div><div class="col border-right col-price">-INR {online_discount:.2f}</div><div class="col col-total">-INR {online_discount:.2f}</div></div>'
+    elif discount_total > 0:
+        discount_label_html = f'<div class="row table-row" style="font-size:10px;"><div class="col border-right col-prod">Discount</div><div class="col border-right col-price">-INR {discount_total:.2f}</div><div class="col col-total">-INR {discount_total:.2f}</div></div>'
     
     cart_items = order.get("cartItems", []) if order else []
     items_desc = ", ".join([f"{item.get('title', 'Botanical Soap')} (x{item.get('quantity', 1)})" for item in cart_items]) if cart_items else "Botanical Cleanse Bars (75g)"
@@ -2464,6 +2508,7 @@ async def generate_delhivery_shipping_label(awb: str):
                 <div class="col border-right col-price">INR {int(grand_total)}</div>
                 <div class="col col-total">INR {int(grand_total)}</div>
             </div>
+            {discount_label_html}
             
             <div class="row table-row total-row">
                 <div class="col border-right col-prod">Total</div>

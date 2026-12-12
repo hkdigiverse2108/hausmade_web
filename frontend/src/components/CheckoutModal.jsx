@@ -73,7 +73,10 @@ export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderCompl
       setStep('shipping');
       setLoading(false);
       setError('');
-      setPaymentMethod(settings?.cashfree?.active ? 'online' : 'cod');
+      const defaultMethod = settings?.cashfree?.active
+        ? 'cashfree'
+        : (settings?.razorpay?.active ? 'razorpay' : 'cod');
+      setPaymentMethod(defaultMethod);
       // Reset coupon states on open
       setCoupon('');
       setDiscount(0);
@@ -95,14 +98,19 @@ export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderCompl
   }, [user, isOpen]);
 
   const rawSubtotal = cartItems.reduce((acc, item) => acc + parseFloat(item.totalPrice), 0);
-  const discountAmount = (rawSubtotal * discount).toFixed(2);
+  const couponDiscountAmountNum = Number((rawSubtotal * discount).toFixed(2));
+  const isOnlinePayment = paymentMethod !== 'cod';
+  const amountAfterCoupon = Math.max(0, rawSubtotal - couponDiscountAmountNum);
+  const onlineDiscountAmountNum = isOnlinePayment ? Number((amountAfterCoupon * 0.05).toFixed(2)) : 0;
+  const totalDiscountNum = Number((couponDiscountAmountNum + onlineDiscountAmountNum).toFixed(2));
+  const discountAmount = totalDiscountNum.toFixed(2);
   const isFreeShipping = appliedCoupon && (appliedCoupon.discount === 0 || appliedCoupon.code.toUpperCase().includes('FREE') || appliedCoupon.description?.toLowerCase().includes('free'));
   
   const stdShippingFee = settings?.shipping?.standard_fee ?? 49;
   const freeThreshold = settings?.shipping?.free_shipping_threshold ?? 499;
   
   const shippingFee = (rawSubtotal >= freeThreshold || rawSubtotal === 0 || isFreeShipping) ? 0 : stdShippingFee;
-  const grandTotal = (rawSubtotal - parseFloat(discountAmount) + shippingFee).toFixed(2);
+  const grandTotal = Math.max(0, rawSubtotal - totalDiscountNum + shippingFee).toFixed(2);
 
   const handleApplyCoupon = async (e) => {
     e.preventDefault();
@@ -294,8 +302,11 @@ export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderCompl
         totalPrice: String(item.totalPrice),
         image: item.image
       })),
-      subtotal: parseFloat(rawSubtotal),
+      subtotal: parseFloat(rawSubtotal.toFixed(2)),
       discountAmount: parseFloat(discountAmount),
+      couponDiscountAmount: couponDiscountAmountNum,
+      onlineDiscountAmount: onlineDiscountAmountNum,
+      couponCode: couponApplied && appliedCoupon?.code ? appliedCoupon.code : null,
       shippingFee: parseFloat(shippingFee),
       grandTotal: parseFloat(grandTotal),
       paymentMethod: paymentMethod
@@ -627,7 +638,27 @@ export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderCompl
                 <span className="font-bold uppercase">{paymentMethod}</span>
               </div>
               <div className="flex justify-between">
-                <span>Total Paid:</span>
+                <span>Subtotal:</span>
+                <span className="font-semibold">₹{rawSubtotal.toFixed(2)}</span>
+              </div>
+              {couponApplied && couponDiscountAmountNum > 0 && (
+                <div className="flex justify-between text-[#C97C5D]">
+                  <span>Coupon Discount ({(discount * 100).toFixed(0)}%):</span>
+                  <span className="font-semibold">-₹{couponDiscountAmountNum.toFixed(2)}</span>
+                </div>
+              )}
+              {isOnlinePayment && onlineDiscountAmountNum > 0 && (
+                <div className="flex justify-between text-[#7A8B6F]">
+                  <span>Online Payment Discount (5%):</span>
+                  <span className="font-semibold">-₹{onlineDiscountAmountNum.toFixed(2)}</span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span>Shipping:</span>
+                <span className="font-semibold">{shippingFee === 0 ? 'FREE' : `₹${shippingFee.toFixed(2)}`}</span>
+              </div>
+              <div className="flex justify-between border-t pt-2">
+                <span className="font-bold">Total {isOnlinePayment ? 'Paid' : 'Payable'}:</span>
                 <span className="font-bold text-[#C97C5D]">₹{paidTotal}</span>
               </div>
             </div>
@@ -816,8 +847,11 @@ export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderCompl
                         <div className="flex items-center gap-3">
                           <CreditCard className="w-5 h-5 text-[#C97C5D]" />
                           <div>
-                            <p className="font-bold text-sm text-[#3A2E26]">Pay via Cashfree (UPI/Card)</p>
-                            <p className="text-[10px] text-gray-500">Secure payment via Cashfree</p>
+                            <p className="font-bold text-sm text-[#3A2E26] flex items-center gap-2">
+                              Pay via Cashfree (UPI/Card)
+                              <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 bg-[#7A8B6F] text-white">5% OFF</span>
+                            </p>
+                            <p className="text-[10px] text-[#7A8B6F] font-semibold">Instant 5% online payment discount applied</p>
                           </div>
                         </div>
                         <input type="radio" name="payment" checked={paymentMethod === 'cashfree'} onChange={() => setPaymentMethod('cashfree')} className="text-[#C97C5D]" />
@@ -829,8 +863,11 @@ export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderCompl
                         <div className="flex items-center gap-3">
                           <CreditCard className="w-5 h-5 text-blue-600" />
                           <div>
-                            <p className="font-bold text-sm text-[#3A2E26]">Pay via Razorpay (UPI/Card)</p>
-                            <p className="text-[10px] text-gray-500">Secure payment via Razorpay</p>
+                            <p className="font-bold text-sm text-[#3A2E26] flex items-center gap-2">
+                              Pay via Razorpay (UPI/Card)
+                              <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 bg-[#7A8B6F] text-white">5% OFF</span>
+                            </p>
+                            <p className="text-[10px] text-[#7A8B6F] font-semibold">Instant 5% online payment discount applied</p>
                           </div>
                         </div>
                         <input type="radio" name="payment" checked={paymentMethod === 'razorpay'} onChange={() => setPaymentMethod('razorpay')} className="text-blue-600" />
@@ -842,7 +879,7 @@ export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderCompl
                         <Banknote className="w-5 h-5 text-[#7A8B6F]" />
                         <div>
                           <p className="font-bold text-sm text-[#3A2E26]">Cash On Delivery (COD)</p>
-                          <p className="text-[10px] text-gray-500">Pay cash upon home delivery receipt</p>
+                          <p className="text-[10px] text-gray-500">Pay cash upon home delivery (No 5% online discount)</p>
                         </div>
                       </div>
                       <input type="radio" name="payment" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} />
@@ -964,10 +1001,16 @@ export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderCompl
                      <span className="text-gray-500">Cart Subtotal:</span>
                      <span className="font-semibold">₹{rawSubtotal.toFixed(2)}</span>
                    </div>
-                   {couponApplied && (
+                   {couponApplied && couponDiscountAmountNum > 0 && (
                      <div className="flex justify-between text-[#C97C5D]">
-                       <span>Discount ({(discount * 100).toFixed(0)}%):</span>
-                       <span>-₹{discountAmount}</span>
+                       <span>Coupon Discount ({(discount * 100).toFixed(0)}%):</span>
+                       <span>-₹{couponDiscountAmountNum.toFixed(2)}</span>
+                     </div>
+                   )}
+                   {isOnlinePayment && onlineDiscountAmountNum > 0 && (
+                     <div className="flex justify-between text-[#7A8B6F] font-semibold">
+                       <span>Online Payment Discount (5%):</span>
+                       <span>-₹{onlineDiscountAmountNum.toFixed(2)}</span>
                      </div>
                    )}
                    <div className="flex justify-between">

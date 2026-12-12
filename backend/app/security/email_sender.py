@@ -188,7 +188,24 @@ def _send_order_email_sync(order_dict: dict):
 
     try:
         order_id = order_dict.get("orderId", "N/A")
+        subtotal_val = float(order_dict.get("subtotal", 0) or 0)
+        discount_val = float(order_dict.get("discountAmount", 0) or 0)
+        online_discount_val = float(order_dict.get("onlineDiscountAmount", 0) or 0)
+        coupon_discount_val = float(order_dict.get("couponDiscountAmount", 0) or 0)
+        shipping_val = float(order_dict.get("shippingFee", 0) or 0)
         grand_total = float(order_dict.get("grandTotal", 0))
+
+        bill_rows_html = ""
+        if subtotal_val > 0:
+            bill_rows_html += f'<tr><td style="padding: 4px 15px; font-size: 13px; color: #666666;" align="right">Subtotal:</td><td style="padding: 4px 15px; font-size: 13px; color: #3A2E26; font-weight: 600;" align="right" width="120">₹{subtotal_val:.2f}</td></tr>'
+        if coupon_discount_val > 0:
+            bill_rows_html += f'<tr><td style="padding: 4px 15px; font-size: 13px; color: #C97C5D;" align="right">Coupon Discount:</td><td style="padding: 4px 15px; font-size: 13px; color: #C97C5D; font-weight: 600;" align="right">-₹{coupon_discount_val:.2f}</td></tr>'
+        if online_discount_val > 0:
+            bill_rows_html += f'<tr><td style="padding: 4px 15px; font-size: 13px; color: #5C7250;" align="right">Online Payment Discount (5%):</td><td style="padding: 4px 15px; font-size: 13px; color: #5C7250; font-weight: 600;" align="right">-₹{online_discount_val:.2f}</td></tr>'
+        elif discount_val > 0 and coupon_discount_val == 0:
+            bill_rows_html += f'<tr><td style="padding: 4px 15px; font-size: 13px; color: #C97C5D;" align="right">Discount:</td><td style="padding: 4px 15px; font-size: 13px; color: #C97C5D; font-weight: 600;" align="right">-₹{discount_val:.2f}</td></tr>'
+        shipping_text = "FREE" if shipping_val == 0 else f"₹{shipping_val:.2f}"
+        bill_rows_html += f'<tr><td style="padding: 4px 15px; font-size: 13px; color: #666666;" align="right">Shipping:</td><td style="padding: 4px 15px; font-size: 13px; color: #3A2E26; font-weight: 600;" align="right">{shipping_text}</td></tr>'
         payment_method = str(order_dict.get("paymentMethod", "COD")).upper()
         customer_name = shipping.get("fullName", "Valued Customer")
         
@@ -334,8 +351,18 @@ def _send_order_email_sync(order_dict: dict):
 
                                         <!-- Total Amount -->
                                         <tr>
-                                            <td align="right" style="padding: 20px 15px 30px 15px; font-size: 16px; color: #3A2E26;">
-                                                <strong>Total Amount:</strong> <span style="font-size: 20px; color: #C97C5D; font-weight: bold;">₹{grand_total:.2f}</span>
+                                            <td style="padding: 15px 0 25px 0;">
+                                                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                                                    {bill_rows_html}
+                                                    <tr>
+                                                        <td align="right" style="padding: 10px 15px 0 15px; font-size: 16px; color: #3A2E26; border-top: 1px solid #EAE5DE;">
+                                                            <strong>Total Amount:</strong>
+                                                        </td>
+                                                        <td align="right" style="padding: 10px 15px 0 15px; font-size: 20px; color: #C97C5D; font-weight: bold; border-top: 1px solid #EAE5DE;">
+                                                            ₹{grand_total:.2f}
+                                                        </td>
+                                                    </tr>
+                                                </table>
                                             </td>
                                         </tr>
 
