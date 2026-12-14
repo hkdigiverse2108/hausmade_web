@@ -16,13 +16,13 @@ export default function ProductDetails({ settings }) {
         id: 'benefits',
         title: 'Benefits',
         format: 'bullet',
-        content: 'Suitable for all skin types.\nSoft touch & deep nourishment.\n100% natural botanical ingredients.\nNaturally removes sun tan and fades dark spots.\nBrightens complexion for a radiant daily glow.'
+        content: "100% Handmade Process: Every Hausmade Kesar Soap is crafted through a completely handmade process, with care and attention to every detail.\nKesar Glow Care: Enriched with the goodness of Kesar (Saffron) to help enhance your skin's natural glow and radiance.\nCoconut Oil Nourishment: Helps maintain skin moisture and leaves your skin feeling soft, smooth, and nourished.\nSandalwood & Camphor Freshness: Combines the goodness of Sandalwood and Camphor to provide a refreshing and soothing bathing experience.\nNo Added Sulphates: Thoughtfully formulated without added sulphates for a gentle cleansing experience."
       },
       {
         id: 'ingredients',
         title: 'Ingredients',
         format: 'paragraph',
-        content: 'Kesar (Saffron): Sourced directly from Kashmir, Kesar is renowned for its skin-brightening and anti-inflammatory properties.\nCamphor: Adds a cooling, soothing effect that calms irritated skin and clears pores.\n100% Coconut Oil: Creates a rich, creamy lather that cleanses deeply while locking in essential moisture.'
+        content: "Coconut Oil – Deep Nourishment & Softness: Enriched with Coconut Oil, Hausmade Kesar Soap helps nourish your skin, maintain its natural moisture, and leave it feeling soft, smooth, and refreshed after every bath.\nKesar – Natural Glow & Radiance: Enriched with the goodness of Kesar (Saffron), Hausmade Kesar Soap helps enhance your skin's natural glow and gives it a fresh, radiant appearance.\nSandalwood – Cooling Comfort & Soothing Care: Enriched with the goodness of Sandalwood, Hausmade Kesar Soap provides a soothing and refreshing bathing experience, leaving your skin feeling cool, calm, and refreshed.\nCamphor – Refreshing Feel & Deep Cleansing: Enriched with the goodness of Camphor, Hausmade Kesar Soap helps cleanse away excess dirt and impurities while providing a refreshing bathing experience with a soothing, invigorating feel."
       },
       {
         id: 'usage',
@@ -99,7 +99,7 @@ export default function ProductDetails({ settings }) {
   };
 
   return (
-    <section className="pt-2 pb-12 bg-[#FDFBF7] border-t border-[#3A2E26]/10">
+    <section className="py-12 sm:py-16 lg:py-20 bg-[#FDFBF7] border-t border-[#3A2E26]/10">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-[#3A2E26]">
         
         <div className="border-b border-[#3A2E26]/10 pb-6 mb-8 text-center">

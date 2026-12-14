@@ -3,6 +3,8 @@ import { Helmet } from 'react-helmet-async';
 
 import ProductSelector, { PACK_OPTIONS } from './ProductSelector';
 import ProductDetails from './ProductDetails';
+import Reviews from './Reviews';
+import WatchAndBuy from './WatchAndBuy';
 
 export default function ProductsPage({
   products = [],
@@ -61,7 +63,29 @@ export default function ProductsPage({
         />
       </div>
 
-      {/* Product Deep Dive / Details */}
+      {/* Customer Reviews */}
+      <Reviews settings={settings} />
+
+      {/* Watch & Buy Videos Section */}
+      <WatchAndBuy
+        onBuyClick={() => {
+          document.getElementById('product-detail-configurator')?.scrollIntoView({ behavior: 'smooth' });
+        }}
+      />
+
+      {/* A+ Content Showcase */}
+      <section className="max-w-5xl mx-auto px-3 sm:px-6 pt-6 pb-10">
+        <div className="overflow-hidden rounded-xl sm:rounded-2xl border border-[#3A2E26]/10 shadow-sm bg-[#FDFBF7]">
+          <img
+            src="/images/aplus-kesar-soap.png"
+            alt="Hausmade Kesar Soap A+ Content - Cleanse, Nourish & Glow"
+            className="w-full h-auto block"
+            loading="lazy"
+          />
+        </div>
+      </section>
+
+      {/* Product Deep Dive / Details (The Hausmade Difference - Last Section) */}
       <ProductDetails settings={settings} />
 
 

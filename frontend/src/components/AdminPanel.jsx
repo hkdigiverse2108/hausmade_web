@@ -790,6 +790,12 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
   }, []);
 
   const [orders, setOrders] = useState([]);
+  const [paginatedOrders, setPaginatedOrders] = useState([]);
+  const [ordersPage, setOrdersPage] = useState(1);
+  const [ordersPerPage, setOrdersPerPage] = useState(25);
+  const [ordersTotal, setOrdersTotal] = useState(0);
+  const [ordersTotalPages, setOrdersTotalPages] = useState(1);
+  const [ordersLoading, setOrdersLoading] = useState(false);
   const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
   const [globalBasePrice, setGlobalBasePrice] = useState(299);
@@ -1446,14 +1452,73 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
     });
   };
 
+  const buildOrderFilterParams = (extra = {}) => ({
+    source: orderSourceFilter,
+    search: orderSearch,
+    shipmentStatuses: selectedShipmentStatuses,
+    dateFrom: dateFilterMode === 'range' ? orderDateRange.startDate : undefined,
+    dateTo: dateFilterMode === 'range' ? orderDateRange.endDate : undefined,
+    dates: dateFilterMode === 'multi' ? selectedOrderDates : undefined,
+    ...extra
+  });
+
+  const fetchPaginatedOrders = async (page = ordersPage, limit = ordersPerPage, silent = false) => {
+    if (!silent) setOrdersLoading(true);
+    try {
+      const res = await getAdminOrders(token, buildOrderFilterParams({ page, limit }));
+      if (res && Array.isArray(res.orders)) {
+        setPaginatedOrders(res.orders);
+        setOrdersTotal(res.total ?? res.orders.length);
+        setOrdersTotalPages(res.totalPages ?? 1);
+        setOrdersPage(res.page ?? page);
+      } else if (Array.isArray(res)) {
+        setPaginatedOrders(res);
+        setOrdersTotal(res.length);
+        setOrdersTotalPages(1);
+      }
+    } catch (err) {
+      console.error('Paginated orders fetch error:', err);
+    } finally {
+      setOrdersLoading(false);
+    }
+  };
+
+  const ordersFilterKey = JSON.stringify({
+    orderSourceFilter,
+    orderSearch,
+    selectedShipmentStatuses,
+    dateFilterMode,
+    startDate: orderDateRange.startDate,
+    endDate: orderDateRange.endDate,
+    selectedOrderDates,
+    ordersPerPage
+  });
+  const isInitialOrdersFilterMount = React.useRef(true);
+
+  useEffect(() => {
+    if (isInitialOrdersFilterMount.current) {
+      isInitialOrdersFilterMount.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetchPaginatedOrders(1, ordersPerPage);
+    }, orderSearch ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [ordersFilterKey]);
+
+  const isFetchingAdminRef = useRef(false);
+
   const fetchAdminData = async (silent = false) => {
+    if (isFetchingAdminRef.current) return;
+    isFetchingAdminRef.current = true;
     if (!silent) setLoading(true);
     else setRefreshing(true);
     
     try {
-      const [statsData, ordersData, usersData, productsData, couponsData, reviewsData, recentUsersData, subscriptionsData, targetsDataRes, activeCartsData, manualOrdersData] = await Promise.all([
+      const [statsData, ordersData, pagedOrdersRes, usersData, productsData, couponsData, reviewsData, recentUsersData, subscriptionsData, targetsDataRes, activeCartsData, manualOrdersData] = await Promise.all([
         getAdminStats(token),
-        getAdminOrders(token),
+        getAdminOrders(token, { summaryOnly: true }),
+        getAdminOrders(token, buildOrderFilterParams({ page: ordersPage, limit: ordersPerPage })),
         getAdminUsers(token),
         getProducts(),
         adminGetCoupons(token),
@@ -1466,7 +1531,16 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
       ]);
       
       setStats(statsData);
-      setOrders(ordersData);
+      setOrders(Array.isArray(ordersData) ? ordersData : (ordersData?.orders || []));
+      if (pagedOrdersRes && Array.isArray(pagedOrdersRes.orders)) {
+        setPaginatedOrders(pagedOrdersRes.orders);
+        setOrdersTotal(pagedOrdersRes.total ?? pagedOrdersRes.orders.length);
+        setOrdersTotalPages(pagedOrdersRes.totalPages ?? 1);
+      } else if (Array.isArray(pagedOrdersRes)) {
+        setPaginatedOrders(pagedOrdersRes);
+        setOrdersTotal(pagedOrdersRes.length);
+        setOrdersTotalPages(1);
+      }
       setCustomers(usersData);
       setProducts(productsData);
       setCoupons(couponsData);
@@ -1502,6 +1576,7 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
         showNotification(err.message || 'Failed to retrieve admin dashboard records', 'error');
       }
     } finally {
+      isFetchingAdminRef.current = false;
       setLoading(false);
       setRefreshing(false);
     }
@@ -2236,6 +2311,19 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
       if (data.status === 'success') {
         showNotification('Pickup scheduled successfully with Delhivery!', 'success');
         setOrders(prev => prev.map(o => {
+          if (o.orderId === orderId || o._id === orderId) {
+            return {
+              ...o,
+              fulfillment: {
+                ...(o.fulfillment || {}),
+                pickup_scheduled: true,
+                status: 'Pickup Scheduled'
+              }
+            };
+          }
+          return o;
+        }));
+        setPaginatedOrders(prev => prev.map(o => {
           if (o.orderId === orderId || o._id === orderId) {
             return {
               ...o,
@@ -4338,7 +4426,7 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
                               {/* Option 1: PDF */}
                               <button
                                 type="button"
-                                onClick={() => {
+                                onClick={async () => {
                                   setIsExportDropdownOpen(false);
                                   const filterSummary = {
                                     source: orderSourceFilter,
@@ -4348,9 +4436,17 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
                                       : (orderDateRange.startDate ? `From ${formatDateDDMMYYYY(orderDateRange.startDate)}` : ''),
                                     search: orderSearch
                                   };
-                                  exportOrdersToPDF(filteredOrders, filterSummary);
-                                  if (showNotification) {
-                                    showNotification(`Successfully exported ${filteredOrders.length} order(s) to PDF!`, 'success');
+                                  try {
+                                    const allMatching = await getAdminOrders(token, buildOrderFilterParams());
+                                    const exportList = Array.isArray(allMatching) ? allMatching : (allMatching?.orders || paginatedOrders);
+                                    exportOrdersToPDF(exportList, filterSummary);
+                                    if (showNotification) {
+                                      showNotification(`Successfully exported ${exportList.length} order(s) to PDF!`, 'success');
+                                    }
+                                  } catch (err) {
+                                    if (showNotification) {
+                                      showNotification(err.message || 'Failed to export orders to PDF', 'error');
+                                    }
                                   }
                                 }}
                                 className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-gray-50 text-[#3A2E26] font-bold text-xs transition-colors cursor-pointer text-left w-full"
@@ -4362,7 +4458,7 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
                               {/* Option 2: Excel */}
                               <button
                                 type="button"
-                                onClick={() => {
+                                onClick={async () => {
                                   setIsExportDropdownOpen(false);
                                   const filterSummary = {
                                     source: orderSourceFilter,
@@ -4372,9 +4468,17 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
                                       : (orderDateRange.startDate ? `From ${formatDateDDMMYYYY(orderDateRange.startDate)}` : ''),
                                     search: orderSearch
                                   };
-                                  exportOrdersToExcel(filteredOrders, filterSummary);
-                                  if (showNotification) {
-                                    showNotification(`Successfully exported ${filteredOrders.length} order(s) to Excel!`, 'success');
+                                  try {
+                                    const allMatching = await getAdminOrders(token, buildOrderFilterParams());
+                                    const exportList = Array.isArray(allMatching) ? allMatching : (allMatching?.orders || paginatedOrders);
+                                    exportOrdersToExcel(exportList, filterSummary);
+                                    if (showNotification) {
+                                      showNotification(`Successfully exported ${exportList.length} order(s) to Excel!`, 'success');
+                                    }
+                                  } catch (err) {
+                                    if (showNotification) {
+                                      showNotification(err.message || 'Failed to export orders to Excel', 'error');
+                                    }
                                   }
                                 }}
                                 className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-gray-50 text-[#3A2E26] font-bold text-xs transition-colors cursor-pointer text-left w-full"
@@ -4447,15 +4551,15 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
                             <th className="p-4 pl-6 w-10">
                               <input
                                 type="checkbox"
-                                checked={filteredOrders.length > 0 && filteredOrders.every(o => selectedOrderIds.includes(o.orderId || o._id))}
-                                onChange={() => handleSelectAllOrders(filteredOrders)}
+                                checked={paginatedOrders.length > 0 && paginatedOrders.every(o => selectedOrderIds.includes(o.orderId || o._id))}
+                                onChange={() => handleSelectAllOrders(paginatedOrders)}
                                 className="w-4 h-4 accent-[#7A8B6F] rounded cursor-pointer align-middle"
                                 title="Select All Visible Orders"
                               />
                             </th>
                             <th className="p-4">Order ID</th>
-                            <th className="p-4">Customer Details</th>
-                            <th className="p-4">Items Summary</th>
+                            <th className="p-4 min-w-[220px]">Customer Details</th>
+                            <th className="p-4 min-w-[220px]">Items Summary</th>
                             <th className="p-4">Payment Method</th>
                             <th className="p-4">Order Date</th>
                             <th className="p-4 text-right">Total Amount</th>
@@ -4463,14 +4567,20 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#3A2E26]/10 text-xs">
-                          {filteredOrders.length === 0 ? (
+                          {ordersLoading ? (
+                            <tr>
+                              <td colSpan="8" className="p-8 text-center text-[#3A2E26]/60 font-semibold">
+                                Loading orders...
+                              </td>
+                            </tr>
+                          ) : paginatedOrders.length === 0 ? (
                             <tr>
                               <td colSpan="8" className="p-8 text-center text-[#3A2E26]/50">
                                 No matching order records located.
                               </td>
                             </tr>
                           ) : (
-                            filteredOrders.map((order) => {
+                            paginatedOrders.map((order) => {
                               const isSelected = selectedOrderIds.includes(order.orderId || order._id);
                               return (
                               <tr key={order._id} className={`hover:bg-[#3A2E26]/5 transition-colors ${isSelected ? 'bg-[#7A8B6F]/10' : ''}`}>
@@ -4494,11 +4604,11 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
                                     )}
                                   </div>
                                 </td>
-                                <td className="p-4 align-top">
+                                <td className="p-4 align-top min-w-[220px] max-w-[300px]">
                                   <div className="font-bold text-[#3A2E26]">{order.shippingAddress?.fullName}</div>
                                   <div className="text-[10px] text-[#3A2E26]/60 flex flex-col gap-1 mt-1 font-semibold">
-                                    <span className="flex items-center gap-1.5"><Mail className="w-3 h-3 text-[#C97C5D]" /> {order.shippingAddress?.email || 'No email'}</span>
-                                    <span className="flex items-center gap-1.5"><Phone className="w-3 h-3 text-[#C97C5D]" /> {order.shippingAddress?.phone}</span>
+                                    <span className="flex items-center gap-1.5 break-all"><Mail className="w-3 h-3 text-[#C97C5D] shrink-0" /> {order.shippingAddress?.email || 'No email'}</span>
+                                    <span className="flex items-center gap-1.5"><Phone className="w-3 h-3 text-[#C97C5D] shrink-0" /> {order.shippingAddress?.phone}</span>
                                     <span className="flex items-start gap-1.5 mt-0.5"><MapPin className="w-3.5 h-3.5 text-[#C97C5D] shrink-0" /> {order.shippingAddress?.address}, {order.shippingAddress?.city} - {order.shippingAddress?.pincode}</span>
                                   </div>
                                   {order.notes && (
@@ -4507,18 +4617,18 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
                                     </div>
                                   )}
                                 </td>
-                                <td className="p-4 align-top">
+                                <td className="p-4 align-top min-w-[220px]">
                                   <div className="flex flex-col gap-1.5">
                                     {order.cartItems?.map((item, idx) => (
-                                      <div key={idx} className="flex items-center gap-2 bg-[#3A2E26]/5 p-1.5 rounded-xl border border-[#3A2E26]/10 text-[11px] font-bold text-[#3A2E26]">
+                                      <div key={idx} className="flex items-center gap-2.5 bg-[#3A2E26]/5 px-2.5 py-1.5 rounded-xl border border-[#3A2E26]/10 text-[11px] font-bold text-[#3A2E26]">
                                         {item.image && (
-                                          <img src={item.image} alt={item.title} className="w-7 h-7 object-cover rounded-lg border border-[#3A2E26]/10" />
+                                          <img src={item.image} alt={item.title} className="w-8 h-8 object-cover rounded-lg border border-[#3A2E26]/10 shrink-0" />
                                         )}
-                                        <div>
+                                        <div className="min-w-0 flex-1 leading-snug">
                                           <span>{item.title}</span>
-                                          <span className="text-[#3A2E26]/50 ml-1">x{item.quantity}</span>
+                                          <span className="text-[#3A2E26]/50 ml-1 whitespace-nowrap">x{item.quantity}</span>
                                           {item.isSubscription && (
-                                            <span className="ml-1 text-[9px] text-[#7A8B6F] font-bold bg-[#7A8B6F]/10 px-1 rounded-md">Sub</span>
+                                            <span className="ml-1 text-[9px] text-[#7A8B6F] font-bold bg-[#7A8B6F]/10 px-1 rounded-md whitespace-nowrap">Sub</span>
                                           )}
                                         </div>
                                       </div>
@@ -4661,6 +4771,73 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
                         </tbody>
                       </table>
                     </div>
+                    {/* Pagination Bar */}
+                    {ordersTotal > 0 && (
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-[#3A2E26]/10 bg-[#3A2E26]/[0.02] text-xs">
+                        <div className="flex items-center gap-3 text-[#3A2E26]/70 font-semibold">
+                          <span>
+                            Showing {((ordersPage - 1) * ordersPerPage) + 1}–{Math.min(ordersPage * ordersPerPage, ordersTotal)} of {ordersTotal} orders
+                          </span>
+                          <select
+                            value={ordersPerPage}
+                            onChange={(e) => {
+                              const nextLimit = Number(e.target.value);
+                              setOrdersPerPage(nextLimit);
+                              setOrdersPage(1);
+                            }}
+                            className="bg-white border border-[#3A2E26]/15 rounded-lg px-2 py-1 text-xs font-bold text-[#3A2E26] cursor-pointer outline-none"
+                          >
+                            <option value={25}>25 / page</option>
+                            <option value={50}>50 / page</option>
+                            <option value={100}>100 / page</option>
+                          </select>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={ordersPage <= 1 || ordersLoading}
+                            onClick={() => fetchPaginatedOrders(ordersPage - 1, ordersPerPage)}
+                            className="px-3 py-1.5 rounded-lg border border-[#3A2E26]/15 bg-white text-[#3A2E26] font-bold disabled:opacity-40 hover:bg-[#3A2E26]/5 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            Prev
+                          </button>
+                          {Array.from({ length: ordersTotalPages }, (_, i) => i + 1)
+                            .filter(p => p === 1 || p === ordersTotalPages || Math.abs(p - ordersPage) <= 1)
+                            .reduce((acc, p, idx, arr) => {
+                              if (idx > 0 && p - arr[idx - 1] > 1) acc.push('...');
+                              acc.push(p);
+                              return acc;
+                            }, [])
+                            .map((item, idx) =>
+                              item === '...' ? (
+                                <span key={`ellipsis-${idx}`} className="px-2 text-[#3A2E26]/40 font-bold">...</span>
+                              ) : (
+                                <button
+                                  key={item}
+                                  type="button"
+                                  disabled={ordersLoading}
+                                  onClick={() => fetchPaginatedOrders(item, ordersPerPage)}
+                                  className={`px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer border ${
+                                    ordersPage === item
+                                      ? 'bg-[#3A2E26] text-white border-[#3A2E26]'
+                                      : 'bg-white text-[#3A2E26] border-[#3A2E26]/15 hover:bg-[#3A2E26]/5'
+                                  }`}
+                                >
+                                  {item}
+                                </button>
+                              )
+                            )}
+                          <button
+                            type="button"
+                            disabled={ordersPage >= ordersTotalPages || ordersLoading}
+                            onClick={() => fetchPaginatedOrders(ordersPage + 1, ordersPerPage)}
+                            className="px-3 py-1.5 rounded-lg border border-[#3A2E26]/15 bg-white text-[#3A2E26] font-bold disabled:opacity-40 hover:bg-[#3A2E26]/5 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -5462,6 +5639,73 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
                         </tbody>
                       </table>
                     </div>
+                    {/* Pagination Bar */}
+                    {ordersTotal > 0 && (
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-[#3A2E26]/10 bg-[#3A2E26]/[0.02] text-xs">
+                        <div className="flex items-center gap-3 text-[#3A2E26]/70 font-semibold">
+                          <span>
+                            Showing {((ordersPage - 1) * ordersPerPage) + 1}–{Math.min(ordersPage * ordersPerPage, ordersTotal)} of {ordersTotal} orders
+                          </span>
+                          <select
+                            value={ordersPerPage}
+                            onChange={(e) => {
+                              const nextLimit = Number(e.target.value);
+                              setOrdersPerPage(nextLimit);
+                              setOrdersPage(1);
+                            }}
+                            className="bg-white border border-[#3A2E26]/15 rounded-lg px-2 py-1 text-xs font-bold text-[#3A2E26] cursor-pointer outline-none"
+                          >
+                            <option value={25}>25 / page</option>
+                            <option value={50}>50 / page</option>
+                            <option value={100}>100 / page</option>
+                          </select>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={ordersPage <= 1 || ordersLoading}
+                            onClick={() => fetchPaginatedOrders(ordersPage - 1, ordersPerPage)}
+                            className="px-3 py-1.5 rounded-lg border border-[#3A2E26]/15 bg-white text-[#3A2E26] font-bold disabled:opacity-40 hover:bg-[#3A2E26]/5 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            Prev
+                          </button>
+                          {Array.from({ length: ordersTotalPages }, (_, i) => i + 1)
+                            .filter(p => p === 1 || p === ordersTotalPages || Math.abs(p - ordersPage) <= 1)
+                            .reduce((acc, p, idx, arr) => {
+                              if (idx > 0 && p - arr[idx - 1] > 1) acc.push('...');
+                              acc.push(p);
+                              return acc;
+                            }, [])
+                            .map((item, idx) =>
+                              item === '...' ? (
+                                <span key={`ellipsis-${idx}`} className="px-2 text-[#3A2E26]/40 font-bold">...</span>
+                              ) : (
+                                <button
+                                  key={item}
+                                  type="button"
+                                  disabled={ordersLoading}
+                                  onClick={() => fetchPaginatedOrders(item, ordersPerPage)}
+                                  className={`px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer border ${
+                                    ordersPage === item
+                                      ? 'bg-[#3A2E26] text-white border-[#3A2E26]'
+                                      : 'bg-white text-[#3A2E26] border-[#3A2E26]/15 hover:bg-[#3A2E26]/5'
+                                  }`}
+                                >
+                                  {item}
+                                </button>
+                              )
+                            )}
+                          <button
+                            type="button"
+                            disabled={ordersPage >= ordersTotalPages || ordersLoading}
+                            onClick={() => fetchPaginatedOrders(ordersPage + 1, ordersPerPage)}
+                            className="px-3 py-1.5 rounded-lg border border-[#3A2E26]/15 bg-white text-[#3A2E26] font-bold disabled:opacity-40 hover:bg-[#3A2E26]/5 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -5537,6 +5781,73 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
                         </tbody>
                       </table>
                     </div>
+                    {/* Pagination Bar */}
+                    {ordersTotal > 0 && (
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-[#3A2E26]/10 bg-[#3A2E26]/[0.02] text-xs">
+                        <div className="flex items-center gap-3 text-[#3A2E26]/70 font-semibold">
+                          <span>
+                            Showing {((ordersPage - 1) * ordersPerPage) + 1}–{Math.min(ordersPage * ordersPerPage, ordersTotal)} of {ordersTotal} orders
+                          </span>
+                          <select
+                            value={ordersPerPage}
+                            onChange={(e) => {
+                              const nextLimit = Number(e.target.value);
+                              setOrdersPerPage(nextLimit);
+                              setOrdersPage(1);
+                            }}
+                            className="bg-white border border-[#3A2E26]/15 rounded-lg px-2 py-1 text-xs font-bold text-[#3A2E26] cursor-pointer outline-none"
+                          >
+                            <option value={25}>25 / page</option>
+                            <option value={50}>50 / page</option>
+                            <option value={100}>100 / page</option>
+                          </select>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={ordersPage <= 1 || ordersLoading}
+                            onClick={() => fetchPaginatedOrders(ordersPage - 1, ordersPerPage)}
+                            className="px-3 py-1.5 rounded-lg border border-[#3A2E26]/15 bg-white text-[#3A2E26] font-bold disabled:opacity-40 hover:bg-[#3A2E26]/5 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            Prev
+                          </button>
+                          {Array.from({ length: ordersTotalPages }, (_, i) => i + 1)
+                            .filter(p => p === 1 || p === ordersTotalPages || Math.abs(p - ordersPage) <= 1)
+                            .reduce((acc, p, idx, arr) => {
+                              if (idx > 0 && p - arr[idx - 1] > 1) acc.push('...');
+                              acc.push(p);
+                              return acc;
+                            }, [])
+                            .map((item, idx) =>
+                              item === '...' ? (
+                                <span key={`ellipsis-${idx}`} className="px-2 text-[#3A2E26]/40 font-bold">...</span>
+                              ) : (
+                                <button
+                                  key={item}
+                                  type="button"
+                                  disabled={ordersLoading}
+                                  onClick={() => fetchPaginatedOrders(item, ordersPerPage)}
+                                  className={`px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer border ${
+                                    ordersPage === item
+                                      ? 'bg-[#3A2E26] text-white border-[#3A2E26]'
+                                      : 'bg-white text-[#3A2E26] border-[#3A2E26]/15 hover:bg-[#3A2E26]/5'
+                                  }`}
+                                >
+                                  {item}
+                                </button>
+                              )
+                            )}
+                          <button
+                            type="button"
+                            disabled={ordersPage >= ordersTotalPages || ordersLoading}
+                            onClick={() => fetchPaginatedOrders(ordersPage + 1, ordersPerPage)}
+                            className="px-3 py-1.5 rounded-lg border border-[#3A2E26]/15 bg-white text-[#3A2E26] font-bold disabled:opacity-40 hover:bg-[#3A2E26]/5 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -10552,6 +10863,73 @@ function AdminPanel({ token, onLogout, showNotification, onViewStorefront, setti
                         </tbody>
                       </table>
                     </div>
+                    {/* Pagination Bar */}
+                    {ordersTotal > 0 && (
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-[#3A2E26]/10 bg-[#3A2E26]/[0.02] text-xs">
+                        <div className="flex items-center gap-3 text-[#3A2E26]/70 font-semibold">
+                          <span>
+                            Showing {((ordersPage - 1) * ordersPerPage) + 1}–{Math.min(ordersPage * ordersPerPage, ordersTotal)} of {ordersTotal} orders
+                          </span>
+                          <select
+                            value={ordersPerPage}
+                            onChange={(e) => {
+                              const nextLimit = Number(e.target.value);
+                              setOrdersPerPage(nextLimit);
+                              setOrdersPage(1);
+                            }}
+                            className="bg-white border border-[#3A2E26]/15 rounded-lg px-2 py-1 text-xs font-bold text-[#3A2E26] cursor-pointer outline-none"
+                          >
+                            <option value={25}>25 / page</option>
+                            <option value={50}>50 / page</option>
+                            <option value={100}>100 / page</option>
+                          </select>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={ordersPage <= 1 || ordersLoading}
+                            onClick={() => fetchPaginatedOrders(ordersPage - 1, ordersPerPage)}
+                            className="px-3 py-1.5 rounded-lg border border-[#3A2E26]/15 bg-white text-[#3A2E26] font-bold disabled:opacity-40 hover:bg-[#3A2E26]/5 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            Prev
+                          </button>
+                          {Array.from({ length: ordersTotalPages }, (_, i) => i + 1)
+                            .filter(p => p === 1 || p === ordersTotalPages || Math.abs(p - ordersPage) <= 1)
+                            .reduce((acc, p, idx, arr) => {
+                              if (idx > 0 && p - arr[idx - 1] > 1) acc.push('...');
+                              acc.push(p);
+                              return acc;
+                            }, [])
+                            .map((item, idx) =>
+                              item === '...' ? (
+                                <span key={`ellipsis-${idx}`} className="px-2 text-[#3A2E26]/40 font-bold">...</span>
+                              ) : (
+                                <button
+                                  key={item}
+                                  type="button"
+                                  disabled={ordersLoading}
+                                  onClick={() => fetchPaginatedOrders(item, ordersPerPage)}
+                                  className={`px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer border ${
+                                    ordersPage === item
+                                      ? 'bg-[#3A2E26] text-white border-[#3A2E26]'
+                                      : 'bg-white text-[#3A2E26] border-[#3A2E26]/15 hover:bg-[#3A2E26]/5'
+                                  }`}
+                                >
+                                  {item}
+                                </button>
+                              )
+                            )}
+                          <button
+                            type="button"
+                            disabled={ordersPage >= ordersTotalPages || ordersLoading}
+                            onClick={() => fetchPaginatedOrders(ordersPage + 1, ordersPerPage)}
+                            className="px-3 py-1.5 rounded-lg border border-[#3A2E26]/15 bg-white text-[#3A2E26] font-bold disabled:opacity-40 hover:bg-[#3A2E26]/5 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

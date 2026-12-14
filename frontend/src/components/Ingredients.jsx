@@ -49,10 +49,26 @@ export default function Ingredients({ settings }) {
   ];
 
   const fallbackIngredients = [
-    { name: 'Pure Kashmiri Kesar (Saffron)', icon: 'Sparkles', benefit: 'Known for skin-glowing properties, reduces post-shave hyperpigmentation and calms razor burn.' },
-    { name: 'Organic Shea Butter Cushion', icon: 'HeartHandshake', benefit: 'Creates a rich protective barrier on skin so razors glide smoothly without nicks or irritation.' },
-    { name: 'Steam-Distilled Sandalwood Oil', icon: 'Flower2', benefit: 'Provides an authentic earthy botanical scent while naturally calming shaved skin follicles.' },
-    { name: 'Cold-Pressed Coconut Glycerin', icon: 'Droplets', benefit: 'Whips into a dense micro-foam lather that holds moisture against hair follicles for a close shave.' }
+    {
+      name: 'Coconut Oil – Deep Nourishment & Softness',
+      icon: 'Droplets',
+      benefit: 'Enriched with Coconut Oil, Hausmade Kesar Soap helps nourish your skin, maintain its natural moisture, and leave it feeling soft, smooth, and refreshed after every bath. Naturally Soft. Beautifully Nourished.'
+    },
+    {
+      name: 'Kesar – Natural Glow & Radiance',
+      icon: 'Sparkles',
+      benefit: "Enriched with the goodness of Kesar (Saffron), Hausmade Kesar Soap helps enhance your skin's natural glow and gives it a fresh, radiant appearance. Natural Glow. Timeless Radiance."
+    },
+    {
+      name: 'Sandalwood – Cooling Comfort & Soothing Care',
+      icon: 'Flower2',
+      benefit: 'Enriched with the goodness of Sandalwood, Hausmade Kesar Soap provides a soothing and refreshing bathing experience, leaving your skin feeling cool, calm, and refreshed. Cooling Comfort. Naturally Refreshed.'
+    },
+    {
+      name: 'Camphor – Refreshing Feel & Deep Cleansing',
+      icon: 'Leaf',
+      benefit: 'Enriched with the goodness of Camphor, Hausmade Kesar Soap helps cleanse away excess dirt and impurities while providing a refreshing bathing experience with a soothing, invigorating feel. Deep Cleansing. Instant Refreshment.'
+    }
   ];
 
   const rawIngredients = settings?.ingredients && settings.ingredients.length > 0 ? settings.ingredients : fallbackIngredients;
@@ -76,11 +92,11 @@ export default function Ingredients({ settings }) {
     col3_title: "Hausmade™",
     col3_badge: "Best Choice",
     items: [
-      { feature: 'Dense Shaving Cushion Lather', commercial: false, pure: true, detail: 'Commercial foams collapse quickly; Hausmade holds dense foam' },
-      { feature: 'Pure Kashmiri Kesar Infusion', commercial: false, pure: true, detail: 'Infused with real saffron strands to brighten skin tone' },
-      { feature: 'Zero Synthetic Propellants', commercial: false, pure: true, detail: 'Canned foams use chemical butane gas that dries out skin' },
-      { feature: '6-Week Cold Cured Puck', commercial: false, pure: true, detail: 'Hand-cured for max longevity in a shaving bowl' },
-      { feature: 'Zero Plastic Packaging', commercial: false, pure: true, detail: 'Wrapped in 100% biodegradable recycled paper' }
+      { feature: '100% Handmade Process', commercial: false, pure: true, detail: 'Every Hausmade Kesar Soap is crafted through a completely handmade process, with care and attention to every detail.' },
+      { feature: 'Kesar Glow Care', commercial: false, pure: true, detail: "Enriched with the goodness of Kesar (Saffron) to help enhance your skin's natural glow and radiance." },
+      { feature: 'Coconut Oil Nourishment', commercial: false, pure: true, detail: 'Helps maintain skin moisture and leaves your skin feeling soft, smooth, and nourished.' },
+      { feature: 'Sandalwood & Camphor Freshness', commercial: false, pure: true, detail: 'Combines the goodness of Sandalwood and Camphor to provide a refreshing and soothing bathing experience.' },
+      { feature: 'No Added Sulphates', commercial: false, pure: true, detail: 'Thoughtfully formulated without added sulphates for a gentle cleansing experience.' }
     ],
     footer_icon: "Leaf",
     footer_text: "100% Verified Botanical Ingredients"
@@ -90,11 +106,11 @@ export default function Ingredients({ settings }) {
   const DiffFooterIcon = iconMap[diffSettings.footer_icon] || Leaf;
 
   const comparison = diffSettings.items && diffSettings.items.length > 0 ? diffSettings.items : [
-    { feature: 'Dense Shaving Cushion Lather', commercial: false, pure: true, detail: 'Commercial foams collapse quickly; Hausmade holds dense foam' },
-    { feature: 'Pure Kashmiri Kesar Infusion', commercial: false, pure: true, detail: 'Infused with real saffron strands to brighten skin tone' },
-    { feature: 'Zero Synthetic Propellants', commercial: false, pure: true, detail: 'Canned foams use chemical butane gas that dries out skin' },
-    { feature: '6-Week Cold Cured Puck', commercial: false, pure: true, detail: 'Hand-cured for max longevity in a shaving bowl' },
-    { feature: 'Zero Plastic Packaging', commercial: false, pure: true, detail: 'Wrapped in 100% biodegradable recycled paper' }
+    { feature: '100% Handmade Process', commercial: false, pure: true, detail: 'Every Hausmade Kesar Soap is crafted through a completely handmade process, with care and attention to every detail.' },
+    { feature: 'Kesar Glow Care', commercial: false, pure: true, detail: "Enriched with the goodness of Kesar (Saffron) to help enhance your skin's natural glow and radiance." },
+    { feature: 'Coconut Oil Nourishment', commercial: false, pure: true, detail: 'Helps maintain skin moisture and leaves your skin feeling soft, smooth, and nourished.' },
+    { feature: 'Sandalwood & Camphor Freshness', commercial: false, pure: true, detail: 'Combines the goodness of Sandalwood and Camphor to provide a refreshing and soothing bathing experience.' },
+    { feature: 'No Added Sulphates', commercial: false, pure: true, detail: 'Thoughtfully formulated without added sulphates for a gentle cleansing experience.' }
   ];
 
   // Intersection observer for staggered card animations

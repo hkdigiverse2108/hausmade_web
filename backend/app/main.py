@@ -24,7 +24,7 @@ from .config.settings import (
     PORT_BACKEND
 )
 from .database.connection import initialize_db, seed_admin_and_data_func
-from .routers import auth, products, orders, coupons, settings, reviews, users, subscriptions, targets, manual_orders
+from .routers import auth, products, orders, coupons, settings, reviews, users, subscriptions, targets, manual_orders, magic_checkout
 
 load_dotenv(find_dotenv())
 
@@ -164,6 +164,7 @@ app.include_router(users.router)
 app.include_router(subscriptions.router)
 app.include_router(targets.router)
 app.include_router(manual_orders.router)
+app.include_router(magic_checkout.router)
 
 # Mount images directory to serve static images (like the Delhivery logo) directly from backend HTML responses
 app.mount("/images", StaticFiles(directory=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "frontend", "public", "images")), name="images")

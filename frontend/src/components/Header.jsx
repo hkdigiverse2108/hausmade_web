@@ -48,7 +48,7 @@ export default function Header({ cartCount, onOpenCart, user, isAuthenticated, o
   ];
 
   return (
-    <div className={`fixed ${user?.is_admin ? 'top-10' : 'top-0'} left-0 right-0 z-50 flex justify-center px-4 pointer-events-none transition-all duration-500 ${scrolled ? 'mt-4' : 'mt-2'}`}>
+    <div className={`fixed left-0 right-0 z-50 flex justify-center px-4 pointer-events-none transition-all duration-300 ${scrolled ? 'top-2' : 'top-9'}`}>
       <header 
         className={`pointer-events-auto transition duration-500 w-full max-w-6xl ${
           mobileMenuOpen

@@ -214,8 +214,24 @@ export async function getAdminStats(token) {
   return response.json();
 }
 
-export async function getAdminOrders(token) {
-  const response = await fetch(`${API_URL}/api/admin/orders`, {
+export async function getAdminOrders(token, params = {}) {
+  const query = new URLSearchParams();
+  if (params.page) query.set('page', String(params.page));
+  if (params.limit) query.set('limit', String(params.limit));
+  if (params.source && params.source !== 'all') query.set('source', params.source);
+  if (params.search && params.search.trim()) query.set('search', params.search.trim());
+  if (Array.isArray(params.shipmentStatuses) && params.shipmentStatuses.length > 0) {
+    query.set('shipment_status', params.shipmentStatuses.join(','));
+  }
+  if (params.dateFrom) query.set('date_from', params.dateFrom);
+  if (params.dateTo) query.set('date_to', params.dateTo);
+  if (Array.isArray(params.dates) && params.dates.length > 0) {
+    query.set('dates', params.dates.join(','));
+  }
+  if (params.summaryOnly) query.set('summary_only', 'true');
+
+  const qs = query.toString();
+  const response = await fetch(`${API_URL}/api/admin/orders${qs ? `?${qs}` : ''}`, {
     method: 'GET',
     headers: {
       'Authorization': `Bearer ${token}`

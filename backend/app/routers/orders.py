@@ -608,7 +608,27 @@ async def create_razorpay_session(order_payload: dict):
     db_order_rzp = await orders_collection.find_one({"orderId": order_id})
     rzp_order_amount = float(db_order_rzp.get("grandTotal", 0)) if db_order_rzp else float(order_payload.get("grandTotal", 0))
     amount_in_paise = int(round(rzp_order_amount * 100))
-    
+
+    raw_cart_items = (db_order_rzp.get("cartItems") if db_order_rzp else None) or order_payload.get("cartItems") or []
+    line_items = []
+    for item in raw_cart_items:
+        qty = max(1, int(item.get("quantity") or 1))
+        unit_inr = float(item.get("packPrice") or item.get("unitPrice") or item.get("price") or 0)
+        if unit_inr <= 0 and item.get("totalPrice"):
+            unit_inr = float(item.get("totalPrice")) / qty
+        unit_paise = int(round(unit_inr * 100))
+        if unit_paise > 0:
+            sku_val = str(item.get("packId") or "kesar-soap")
+            title_val = str(item.get("title") or "Hausmade Kesar Soap").replace("\n", " ").strip()[:120]
+            line_items.append({
+                "sku": sku_val,
+                "variant_id": sku_val,
+                "name": title_val,
+                "quantity": qty,
+                "price": unit_paise,
+                "offer_price": unit_paise,
+            })
+
     rzp_payload = {
         "amount": amount_in_paise,
         "currency": "INR",
@@ -619,6 +639,9 @@ async def create_razorpay_session(order_payload: dict):
             "customer_email": order_payload.get("customerEmail", "")
         }
     }
+    if line_items:
+        rzp_payload["line_items"] = line_items
+        rzp_payload["line_items_total"] = sum(li["offer_price"] * li["quantity"] for li in line_items)
     
     async with httpx.AsyncClient() as client:
         try:

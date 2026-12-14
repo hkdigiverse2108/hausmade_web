@@ -15,7 +15,7 @@ export default function FAQ({ settings }) {
     },
     {
       q: 'What is your shipping policy?',
-      a: 'We ship all orders in 100% plastic-free, recyclable cardboard boxes. Standard shipping takes 3-5 business days. All orders over $35 ship completely FREE!'
+      a: 'We ship all orders in secure, recyclable cardboard boxes. Standard shipping takes 3-5 business days.'
     },
 
     {

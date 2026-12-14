@@ -238,6 +238,7 @@ export default function Reviews({ settings }) {
           >
           {finalReviews.map((rev, idx) => {
             const style = getCardStyle(idx, finalReviews.length);
+            if (style.opacity === 0) return null;
             return (
               <div
                 key={rev.id || idx}

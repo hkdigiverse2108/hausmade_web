@@ -452,6 +452,8 @@ export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderCompl
           description: "Artisanal Soap Purchase",
           image: settings?.logo_url || "https://example.com/logo.png",
           order_id: sessionResponse.razorpay_order_id,
+          one_click_checkout: true,
+          show_coupons: true,
           handler: async function (response) {
             try {
               await verifyRazorpayPayment({

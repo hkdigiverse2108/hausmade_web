@@ -2,21 +2,21 @@ import React from 'react';
 import { Heart, Sparkles, Sprout, Leaf, Award, ShieldCheck, Flower2, Droplets, HeartHandshake, CheckCircle2 } from 'lucide-react';
 
 export default function Story({ settings }) {
-  const title = settings?.title || "From our kitchen counter to your daily sanctuary.";
-  const subtitle = settings?.subtitle || "Our Heritage";
-  const paragraph1 = settings?.paragraph1 || "Hausmade began in the autumn of 2018 when our founder Elena could not find a commercial soap that didn’t leave her skin dry, itchy, and irritated by synthetic dyes and fake fragrances.";
-  const paragraph2 = settings?.paragraph2 || "We went back to ancient cold-process saponification roots: slowly combining raw organic butter, wildflower honey, and steam-distilled essential oils. Every single bar is poured by hand, cut with guitar wire, and cured for 6 full weeks to ensure a long-lasting, ultra-creamy bar.";
+  const title = settings?.title || "One Soap. Face to Body.";
+  const subtitle = settings?.subtitle || "Our Story – HAUSMADE";
+  const paragraph1 = settings?.paragraph1 || "At HAUSMADE, we believe that skincare should be simple, effective, and inspired by the goodness of nature.\n\nOur journey began with a vision to create a soap that brings together traditional ingredients, thoughtful formulation, and everyday luxury — while avoiding unnecessary harsh chemicals.\n\nToday, many people use separate products for facial cleansing and body bathing. We wanted to make skincare simpler by creating one versatile bathing bar designed for both facial cleansing and full-body bathing.";
+  const paragraph2 = settings?.paragraph2 || "Introducing Hausmade Kesar Soap — thoughtfully crafted with the goodness of Kesar (Saffron), Sandalwood, Camphor, and Coconut Oil to deliver a refreshing, nourishing, and glow-enhancing bathing experience.\n\nEvery Hausmade Kesar Soap is crafted through a completely handmade process, reflecting our dedication to careful preparation, attention to detail, and quality at every step.\n\nWe believe that quality matters. That's why our formulation is made without added sulphates, offering a gentle cleansing experience that helps remove excess dirt and impurities while leaving your skin feeling soft, smooth, and refreshed.\n\nDesigned with everyday convenience in mind, Hausmade Kesar Soap brings facial cleansing and full-body bathing together in one thoughtfully crafted bar. Its glow-enhancing care helps your skin look fresh and naturally radiant.\n\nBecause self-care shouldn't be complicated. It should be a part of every day.";
   const imageUrl = settings?.image_url || "/images/founder-workshop.png";
-  const authorName = settings?.author_name || "Elena Vance — Master Artisan";
-  const authorTitle = settings?.author_title || "Hand-pouring batches in Vermont";
+  const authorName = settings?.author_name || "HAUSMADE – One Soap. Face to Body.";
+  const authorTitle = settings?.author_title || "Reveal Your Artisanal Beauty";
 
   const iconMap = {
     Sprout, Sparkles, Leaf, Award, ShieldCheck, Flower2, Droplets, HeartHandshake, CheckCircle2
   };
 
   const defaultPillars = [
-    { title: "Sustainable Farming", subtitle: "Ethically sourced non-GMO herbs", icon: "Sprout" },
-    { title: "Zero Chemicals", subtitle: "Free from parabens & sulfates", icon: "Sparkles" }
+    { title: "100% Handmade Process", subtitle: "Crafted with care and attention to every detail", icon: "Sprout" },
+    { title: "No Added Sulphates", subtitle: "Thoughtfully formulated for gentle cleansing", icon: "Sparkles" }
   ];
 
   const rawPillars = settings?.pillars && settings.pillars.length > 0 ? settings.pillars : defaultPillars;
@@ -60,9 +60,18 @@ export default function Story({ settings }) {
               {title}
             </h2>
 
-            <div className="space-y-6 text-base sm:text-lg lg:text-xl text-[#3A2E26]/75 leading-relaxed font-light">
-              <p className="first-letter:text-7xl first-letter:font-serif-brand first-letter:text-[#C97C5D] first-letter:mr-3 first-letter:float-left first-letter:leading-[0.8]">{paragraph1}</p>
-              <p>{paragraph2}</p>
+            <div className="space-y-5 text-base sm:text-lg lg:text-xl text-[#3A2E26]/75 leading-relaxed font-light">
+              {String(paragraph1 || '').split('\n\n').filter(Boolean).map((p, i) => (
+                <p
+                  key={`p1-${i}`}
+                  className={i === 0 ? "first-letter:text-7xl first-letter:font-serif-brand first-letter:text-[#C97C5D] first-letter:mr-3 first-letter:float-left first-letter:leading-[0.8]" : ""}
+                >
+                  {p}
+                </p>
+              ))}
+              {String(paragraph2 || '').split('\n\n').filter(Boolean).map((p, i) => (
+                <p key={`p2-${i}`}>{p}</p>
+              ))}
             </div>
 
             {/* Micro Pillars */}

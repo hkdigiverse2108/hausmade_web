@@ -38,8 +38,10 @@ async def delete_sales_target(target_id: str, admin: dict = Depends(get_admin_us
 async def get_sales_targets_and_comparison(admin: dict = Depends(get_admin_user)):
     targets_cursor = targets_collection.find({})
     targets_list = await targets_cursor.to_list(length=None)
+    if not targets_list:
+        return []
     
-    orders_cursor = orders_collection.find({})
+    orders_cursor = orders_collection.find({}, {"created_at": 1, "grandTotal": 1})
     orders_list = await orders_cursor.to_list(length=None)
     
     parsed_orders = []

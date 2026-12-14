@@ -58,6 +58,19 @@
 .border-sage { border-color: #7A8B6F; }
 .border-clay { border-color: #C97C5D; }
 
+@keyframes hm-marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+.animate-hm-marquee {
+  display: flex;
+  width: max-content;
+  animation: hm-marquee 26s linear infinite;
+}
+.animate-hm-marquee:hover {
+  animation-play-state: paused;
+}
+
 /* ===== ANIMATIONS ===== */
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(8px); }
