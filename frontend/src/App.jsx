@@ -389,6 +389,13 @@ export default function App() {
         .then(res => {
           if (res.payment_status === 'success') {
             showNotification(`Payment successful! Order ${orderId} confirmed.`, 'success');
+            if (typeof window.fbq === 'function' && params.get('method') !== 'razorpay') {
+              window.fbq('track', 'Purchase', {
+                value: parseFloat(res.order_amount || res.grandTotal) || 0,
+                currency: 'INR',
+                content_type: 'product'
+              });
+            }
             setCartItems([]);
           } else {
             showNotification(`Payment verification failed. Status: ${res.order_status}`, 'error');
@@ -519,6 +526,15 @@ export default function App() {
   }, [handleLogout]);
 
   const handleOpenCheckout = () => {
+    if (typeof window.fbq === 'function') {
+      const checkoutValue = cartItems.reduce((sum, i) => sum + (parseFloat(i.totalPrice) || (parseFloat(i.packPrice || 0) * (i.quantity || 1))), 0);
+      window.fbq('track', 'InitiateCheckout', {
+        value: checkoutValue,
+        currency: 'INR',
+        content_type: 'product',
+        num_items: cartItems.reduce((sum, i) => sum + (i.quantity || 1), 0)
+      });
+    }
     setIsCheckoutOpen(true);
   };
 
@@ -531,6 +547,15 @@ export default function App() {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
   const handleAddToCart = (itemToAdd) => {
+    if (typeof window.fbq === 'function') {
+      window.fbq('track', 'AddToCart', {
+        content_name: String(itemToAdd.title || 'Hausmade Kesar Soap').replace(/\n/g, ' '),
+        content_ids: [itemToAdd.packId].filter(Boolean),
+        content_type: 'product',
+        value: parseFloat(itemToAdd.totalPrice) || 0,
+        currency: 'INR'
+      });
+    }
     setCartItems(prev => {
       const existingIdx = prev.findIndex(i => i.packId === itemToAdd.packId && i.isSubscription === itemToAdd.isSubscription);
       if (existingIdx > -1) {

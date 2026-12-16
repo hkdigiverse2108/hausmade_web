@@ -462,6 +462,15 @@ export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderCompl
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_signature: response.razorpay_signature
               });
+              if (typeof window.fbq === 'function') {
+                window.fbq('track', 'Purchase', {
+                  value: parseFloat(grandTotal) || 0,
+                  currency: 'INR',
+                  content_type: 'product',
+                  content_ids: cartItems.map(i => i.packId || i.id).filter(Boolean),
+                  num_items: cartItems.reduce((s, i) => s + (i.quantity || 1), 0)
+                });
+              }
               window.location.href = `/?payment=verify&order_id=${createdOrderId}&method=razorpay`;
             } catch (err) {
               setError(err.message || "Payment verification failed.");
@@ -522,6 +531,15 @@ export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderCompl
       } else {
         await placeOrder(orderData, token);
         setOrderId(generatedId);
+      }
+      if (typeof window.fbq === 'function') {
+        window.fbq('track', 'Purchase', {
+          value: parseFloat(grandTotal) || 0,
+          currency: 'INR',
+          content_type: 'product',
+          content_ids: cartItems.map(i => i.packId || i.id).filter(Boolean),
+          num_items: cartItems.reduce((s, i) => s + (i.quantity || 1), 0)
+        });
       }
       setPaidTotal(grandTotal);
       setStep('success');
