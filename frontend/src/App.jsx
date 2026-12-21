@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { trackPurchaseOnce } from './utils/trackPurchase';
 import AnnouncementBanner from './components/AnnouncementBanner';
 import Header from './components/Header';
 import Hero from './components/Hero';
@@ -389,8 +390,8 @@ export default function App() {
         .then(res => {
           if (res.payment_status === 'success') {
             showNotification(`Payment successful! Order ${orderId} confirmed.`, 'success');
-            if (typeof window.fbq === 'function' && params.get('method') !== 'razorpay') {
-              window.fbq('track', 'Purchase', {
+            if (params.get('method') !== 'razorpay') {
+              trackPurchaseOnce(orderId, {
                 value: parseFloat(res.order_amount || res.grandTotal) || 0,
                 currency: 'INR',
                 content_type: 'product'
