@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, CheckCircle2, ShieldCheck, CreditCard, Truck, Smartphone, Banknote, ArrowRight, ArrowLeft, Loader2, Compass, Navigation } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { placeOrder, updateUserProfile, validateCoupon, getActiveCoupons, createSubscription, createCashfreeSession, verifyCashfreePayment, createRazorpaySession, verifyRazorpayPayment } from '../utils/api';
+import { trackPurchaseOnce } from '../utils/trackPurchase';
 
 export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderComplete, token, user, settings }) {
   const [step, setStep] = useState('shipping'); // 'shipping', 'payment', 'success'
@@ -462,15 +463,13 @@ export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderCompl
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_signature: response.razorpay_signature
               });
-              if (typeof window.fbq === 'function') {
-                window.fbq('track', 'Purchase', {
-                  value: parseFloat(grandTotal) || 0,
-                  currency: 'INR',
-                  content_type: 'product',
-                  content_ids: cartItems.map(i => i.packId || i.id).filter(Boolean),
-                  num_items: cartItems.reduce((s, i) => s + (i.quantity || 1), 0)
-                });
-              }
+              trackPurchaseOnce(createdOrderId, {
+                value: parseFloat(grandTotal) || 0,
+                currency: 'INR',
+                content_type: 'product',
+                content_ids: cartItems.map(i => i.packId || i.id).filter(Boolean),
+                num_items: cartItems.reduce((s, i) => s + (i.quantity || 1), 0)
+              });
               window.location.href = `/?payment=verify&order_id=${createdOrderId}&method=razorpay`;
             } catch (err) {
               setError(err.message || "Payment verification failed.");
@@ -507,6 +506,7 @@ export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderCompl
         return;
       }
 
+      let fbEventId = generatedId;
       if (subItem) {
         const subPayload = {
           durationMonths: subItem.subscriptionDetails?.durationMonths || 6,
@@ -528,19 +528,18 @@ export default function CheckoutModal({ isOpen, onClose, cartItems, onOrderCompl
         };
         const res = await createSubscription(subPayload, token);
         setOrderId(res.subscription.subscriptionId);
+        fbEventId = res.subscription.subscriptionId;
       } else {
         await placeOrder(orderData, token);
         setOrderId(generatedId);
       }
-      if (typeof window.fbq === 'function') {
-        window.fbq('track', 'Purchase', {
-          value: parseFloat(grandTotal) || 0,
-          currency: 'INR',
-          content_type: 'product',
-          content_ids: cartItems.map(i => i.packId || i.id).filter(Boolean),
-          num_items: cartItems.reduce((s, i) => s + (i.quantity || 1), 0)
-        });
-      }
+      trackPurchaseOnce(fbEventId, {
+        value: parseFloat(grandTotal) || 0,
+        currency: 'INR',
+        content_type: 'product',
+        content_ids: cartItems.map(i => i.packId || i.id).filter(Boolean),
+        num_items: cartItems.reduce((s, i) => s + (i.quantity || 1), 0)
+      });
       setPaidTotal(grandTotal);
       setStep('success');
       if (onOrderComplete) onOrderComplete();
